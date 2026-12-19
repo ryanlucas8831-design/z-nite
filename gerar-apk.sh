@@ -43,8 +43,21 @@ done
 # Versão e assinatura
 GR=android/app/build.gradle
 sed -i "s/versionCode 1$/versionCode ${CODE}/; s/versionName \"1.0\"/versionName \"${VER}\"/" "$GR"
-echo "$ZENIT_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/zenit-upload.p12"
-export ZK_FILE="$RUNNER_TEMP/zenit-upload.p12" ZK_PASS="$ZENIT_KEY_PASSWORD"
+# Limpa espaços e quebras de linha que vêm junto quando o Secret é colado do Windows
+printf '%s' "$ZENIT_KEYSTORE_B64" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/zenit-upload.p12" || {
+  echo "::error::O Secret ZENIT_KEYSTORE_B64 não é um texto válido. Cole de novo todo o conteúdo do arquivo zenit-b64.txt."; exit 1; }
+ZK_PASS="$(printf '%s' "$ZENIT_KEY_PASSWORD" | tr -d '\r\n')"
+ZK_PASS="${ZK_PASS#"${ZK_PASS%%[![:space:]]*}"}"; ZK_PASS="${ZK_PASS%"${ZK_PASS##*[![:space:]]}"}"
+if ! keytool -list -storetype PKCS12 -keystore "$RUNNER_TEMP/zenit-upload.p12" -storepass "$ZK_PASS" -alias zenit > /dev/null 2>&1; then
+  if keytool -list -storetype PKCS12 -keystore "$RUNNER_TEMP/zenit-upload.p12" -storepass "$ZK_PASS" > /dev/null 2>&1; then
+    echo "::error::A senha está certa, mas a chave dentro do arquivo não se chama zenit. Crie a chave de novo com -alias zenit."
+  else
+    echo "::error::A senha do Secret ZENIT_KEY_PASSWORD não abre a chave (ou o arquivo zenit-b64.txt não é desta chave). Confira a senha ou crie a chave de novo."
+  fi
+  rm -f "$RUNNER_TEMP/zenit-upload.p12"; exit 1
+fi
+echo "Chave do APK conferida."
+export ZK_FILE="$RUNNER_TEMP/zenit-upload.p12" ZK_PASS
 cat >> "$GR" <<'GRADLE'
 
 android {
