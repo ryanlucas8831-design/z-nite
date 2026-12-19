@@ -234,7 +234,9 @@ html.z5-leve .z5-capa.z5-capa-sai{transform:none}
 .z5-kit:last-child{border-bottom:0}
 .z5-kit.on{background:var(--green-soft)}
 .z5-kit em{font-style:normal;font-weight:900;color:var(--green)}
-.z5-play{width:40px;height:40px;flex:none;border-radius:50%;border:0;background:var(--green);color:#fff;font-size:15px;font-weight:900}
+.z5-play{flex:none;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:99px;border:0;border-bottom:3px solid rgba(0,0,0,.22);background:var(--green);color:#fff;font:inherit;font-size:14px;font-weight:900}
+.z5-play svg{display:block}
+.z5-kpick em{font-style:normal;font-weight:900;color:var(--green)}
 .z5-kpick{border:0;background:none;text-align:left;font:inherit;color:inherit;padding:2px 0}
 .z5-kpick b{display:block;font-size:15px}
 .z5-kpick small{display:block;font-size:12.5px;color:var(--ink-2);font-weight:700}
@@ -1325,6 +1327,14 @@ function z5Kit() {
   return k === "classico" || k === "pulso" ? k : "cristal";
 }
 function z5SoundOn() { return !!(typeof S !== "undefined" && S && S.settings && S.settings.sound); }
+/* Cria e libera o áudio dentro do toque (Android e iPhone exigem isso). */
+function z5SndUnlock() {
+  try {
+    if (!Z5SndRT.ac) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) Z5SndRT.ac = new AC(); }
+    if (Z5SndRT.ac && Z5SndRT.ac.state === "suspended") Z5SndRT.ac.resume().catch(() => {});
+    if (typeof zAudio === "function") { zAudio(); if (typeof ZAC !== "undefined" && ZAC && ZAC.state === "suspended") ZAC.resume().catch(() => {}); }
+  } catch (e) {}
+}
 function z5Play(ev, kitName) {
   try {
     kitName = kitName || z5Kit();
@@ -1413,7 +1423,7 @@ function z5Resched() {
 const z5Hhmm = (m) => String(Math.floor(m / 60)).padStart(2, "0") + "h" + (m % 60 ? String(m % 60).padStart(2, "0") : "");
 function z5SomCard() {
   const kit = z5Kit(), on = z5SoundOn();
-  const opt = (v, t, s) => `<div class="z5-kit ${kit === v ? "on" : ""}"><button class="z5-play" data-act="z5-kit-hear" data-v="${v}" aria-label="Ouvir ${t}">▶</button><button class="grow z5-kpick" data-act="z5-kit" data-v="${v}"><b>${t}</b><small>${s}</small></button>${kit === v ? '<em aria-label="Escolhido">✓</em>' : ""}</div>`;
+  const opt = (v, t, s) => `<div class="z5-kit ${kit === v ? "on" : ""}"><button class="grow z5-kpick" data-act="z5-kit" data-v="${v}"><b>${t}${kit === v ? ' <em aria-label="Escolhido">✓</em>' : ""}</b><small>${s}</small></button><button class="z5-play" data-act="z5-kit-hear" data-v="${v}" aria-label="Ouvir ${t}"><svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M3 1.6v8.8L10.2 6z" fill="currentColor"/></svg>Ouvir</button></div>`;
   return `<div class="card z5-extra"><h3>Sons</h3>
     <div class="kv" style="align-items:center"><span>Sons e efeitos</span><button class="switch ${on ? "on" : ""}" data-act="toggle-sound" aria-label="Sons e efeitos" aria-pressed="${on}"><i></i></button></div>
     <div class="z5-kits">${opt("cristal", "Cristal", "Sinos de vidro suaves. O som do Zenit.")}${opt("pulso", "Pulso", "Cordas abafadas, mais graves e discretas.")}${opt("classico", "Clássico", "Os sons de antes.")}</div>
@@ -1457,14 +1467,17 @@ Object.assign(ACT, {
     setTimeout(() => { z5RepaintCard(); if (z5SoundOn()) sfx("ding"); }, 0);
     return r;
   },
-  "z5-kit": (el) => { z5SetPref("soundKit", el.dataset.v); z5RepaintCard(); if (z5SoundOn()) sfx("ding"); },
+  "z5-kit": (el) => { z5SndUnlock(); z5SetPref("soundKit", el.dataset.v); z5RepaintCard(); if (z5SoundOn()) sfx("ding"); },
   "z5-kit-hear": (el) => {
     const kit = el.dataset.v;
-    ["ding", "coin", "level"].forEach((ev, i) => setTimeout(() => {
+    z5SndUnlock();                                                       // o celular só libera o som dentro do toque
+    const toca = (ev) => {
       if (kit !== "classico") return z5Play(ev, kit);
       const was = S.settings.sound; S.settings.sound = true;           // o som antigo só toca com o som ligado
       try { __z5Sfx(ev); } finally { S.settings.sound = was; }
-    }, i * 750));
+    };
+    toca("ding");
+    ["coin", "level"].forEach((ev, i) => setTimeout(() => toca(ev), (i + 1) * 750));
     if (!z5SoundOn()) toast("Os sons estão desligados no app. A prévia toca mesmo assim.", "violet", "🔈");
   },
   "z5-tapsound": () => { z5SetPref("tapSound", !z5Pref("tapSound")); z5RepaintCard(); },
