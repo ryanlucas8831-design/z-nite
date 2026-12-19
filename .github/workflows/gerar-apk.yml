@@ -13,6 +13,8 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
       - run: bash gerar-apk.sh
         env:
           ZENIT_KEYSTORE_B64: ${{ secrets.ZENIT_KEYSTORE_B64 }}
