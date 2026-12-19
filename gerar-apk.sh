@@ -37,7 +37,7 @@ done
 mkdir -p "$RES/drawable"
 convert -size 96x96 xc:none -fill white -draw "polygon 48,6 59,36 92,37 66,57 75,89 48,70 21,89 30,57 4,37 37,36" "$RES/drawable/ic_stat_zenit.png"
 MAN=android/app/src/main/AndroidManifest.xml
-for perm in POST_NOTIFICATIONS SCHEDULE_EXACT_ALARM RECEIVE_BOOT_COMPLETED WAKE_LOCK RECORD_AUDIO MODIFY_AUDIO_SETTINGS; do
+for perm in POST_NOTIFICATIONS SCHEDULE_EXACT_ALARM RECEIVE_BOOT_COMPLETED WAKE_LOCK RECORD_AUDIO MODIFY_AUDIO_SETTINGS VIBRATE; do
   grep -q "android.permission.$perm\"" "$MAN" || sed -i "s#<application#<uses-permission android:name=\"android.permission.$perm\" />\n    <application#" "$MAN"
 done
 # Versão e assinatura
