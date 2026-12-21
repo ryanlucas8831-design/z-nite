@@ -22,7 +22,9 @@ echo "Endereço do Zenit: $URL · versão $VER ($CODE)"
 rm -rf apk && mkdir -p "apk/www/${SUB}"
 cp apk-package.json apk/package.json
 cp apk-capacitor.json apk/capacitor.config.json
-sed -i "s#__HOST__#${HOST}#; s#\"__PATH__/\"#\"${SUB:+$SUB/}\"#" apk/capacitor.config.json
+# O Capacitor junta o endereço e o caminho sem barra no meio, então o caminho começa com "/"
+sed -i "s#__HOST__#${HOST}#; s#\"__PATH__/\"#\"/${SUB:+$SUB/}\"#" apk/capacitor.config.json
+grep -q "\"appStartPath\": \"/" apk/capacitor.config.json || { echo "::error::O caminho do app ficou errado na configuração."; exit 1; }
 # O app: index.html na raiz (o Capacitor abre ele em /${SUB}/) e o resto ao lado
 WEB=(manifest.webmanifest icon-192.png icon-512.png privacidade.html privacy.html privacidad.html i18n-en.json i18n-es.json)
 for f in "${WEB[@]}"; do cp "$f" "apk/www/${SUB}/$f"; done
