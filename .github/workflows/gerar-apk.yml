@@ -1,5 +1,7 @@
 name: Gerar APK do Zenit
 on: workflow_dispatch
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -27,3 +29,18 @@ jobs:
         with:
           name: Zenit-PlayStore-AAB
           path: Zenit.aab
+      # Deixa o APK num link fixo de download. O app avisa quem já tem o Zenit
+      # quando aparece uma versão nova aqui.
+      - name: Publicar o APK no link de download
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(grep -oE "const ZV ?= ?['\"][0-9.]+" index.html | head -1 | grep -oE "[0-9.]+$")
+          if gh release view "v$VER" > /dev/null 2>&1; then
+            gh release upload "v$VER" Zenit.apk --clobber
+          else
+            gh release create "v$VER" Zenit.apk --target "$GITHUB_SHA" --title "Zenit $VER" --latest \
+              --notes "Para instalar ou atualizar: baixe o Zenit.apk no celular, abra o arquivo e toque em Instalar ou Atualizar."
+          fi
+          echo "Link do APK: https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/Zenit.apk"

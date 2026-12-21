@@ -1,8 +1,8 @@
 {
   "name": "zenit-apk",
   "private": true,
-  "version": "5.0.0",
-  "description": "Casca Android do Zenit. O app em si vem do GitHub Pages e se atualiza sozinho.",
+  "version": "5.1.0",
+  "description": "Zenit para Android. O app inteiro vem dentro do APK; só a assistente, a conta e o ranking usam a internet.",
   "dependencies": {
     "@capacitor/android": "8.6.0",
     "@capacitor/core": "8.6.0",
@@ -11,7 +11,8 @@
     "@capacitor/share": "8.0.3",
     "@capacitor-community/text-to-speech": "8.0.2",
     "@capgo/capacitor-social-login": "8.7.5",
-    "@capacitor/haptics": "8.0.2"
+    "@capacitor/haptics": "8.0.2",
+    "@capacitor/splash-screen": "8.0.2"
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.0"

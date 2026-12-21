@@ -1,26 +1,37 @@
 #!/usr/bin/env bash
-# Monta a casca Android do Zenit (Capacitor 8, Android 16 / API 36) e gera:
+# Monta o Zenit para Android (Capacitor 8, Android 16 / API 36) e gera:
 #   Zenit.apk  -> para instalar direto no celular
 #   Zenit.aab  -> para enviar à Play Store
 # Os dois saem assinados com a chave guardada nos Secrets do GitHub
 # (ZENIT_KEYSTORE_B64 e ZENIT_KEY_PASSWORD). A chave nunca fica no repositório.
+# Desde a 5.1 o app inteiro vai dentro do APK (não carrega mais do site).
+# O endereço interno do app continua sendo o do site, para o celular manter os
+# dados, a conta e o login que já estavam salvos.
 set -euo pipefail
 if [ -z "${ZENIT_KEYSTORE_B64:-}" ] || [ -z "${ZENIT_KEY_PASSWORD:-}" ]; then
   echo "::error::Faltam os Secrets ZENIT_KEYSTORE_B64 e ZENIT_KEY_PASSWORD (Settings > Secrets and variables > Actions)."; exit 1
 fi
 OWNER="${GITHUB_REPOSITORY_OWNER,,}"
 NAME="${GITHUB_REPOSITORY#*/}"
-if [ "${NAME,,}" = "${OWNER}.github.io" ]; then URL="https://${OWNER}.github.io/"; else URL="https://${OWNER}.github.io/${NAME}/"; fi
+HOST="${OWNER}.github.io"
+if [ "${NAME,,}" = "${HOST}" ]; then SUB=""; else SUB="${NAME}"; fi
+URL="https://${HOST}/${SUB:+$SUB/}"
 VER=$(grep -oE "const ZV ?= ?['\"][0-9.]+" index.html | head -1 | grep -oE "[0-9.]+$" || echo "1.0")
 CODE=$(( ${GITHUB_RUN_NUMBER:-1} + 100 ))
 echo "Endereço do Zenit: $URL · versão $VER ($CODE)"
-rm -rf apk && mkdir -p apk/www
+rm -rf apk && mkdir -p "apk/www/${SUB}"
 cp apk-package.json apk/package.json
 cp apk-capacitor.json apk/capacitor.config.json
-cp apk-index.html apk/www/index.html
-cp apk-offline.html apk/www/offline.html
+sed -i "s#__HOST__#${HOST}#; s#\"__PATH__/\"#\"${SUB:+$SUB/}\"#" apk/capacitor.config.json
+# O app: index.html na raiz (o Capacitor abre ele em /${SUB}/) e o resto ao lado
+WEB=(manifest.webmanifest icon-192.png icon-512.png privacidade.html privacy.html privacidad.html i18n-en.json i18n-es.json)
+for f in "${WEB[@]}"; do cp "$f" "apk/www/${SUB}/$f"; done
+cp index.html apk/www/index.html
+# Marca a cópia do APK como "app inteiro no celular"
+sed -i 's/const Z51_BUNDLED = false;/const Z51_BUNDLED = true;/' apk/www/index.html
+grep -q 'const Z51_BUNDLED = true;' apk/www/index.html || { echo "::error::Não consegui marcar a versão do APK."; exit 1; }
+grep -q "ZV=\"${VER}\"" apk/www/index.html || { echo "::error::A versão do index.html não bate ($VER)."; exit 1; }
 cp icon-512.png apk/icon-512.png
-sed -i "s#__URL_DO_SITE__#${URL}#g" apk/capacitor.config.json apk/www/index.html apk/www/offline.html
 cd apk
 npm install --no-audit --no-fund
 npx cap add android
@@ -33,6 +44,17 @@ for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
   cp "$RES/mipmap-$n/ic_launcher.png" "$RES/mipmap-$n/ic_launcher_round.png"
   rm -f "$RES/mipmap-$n/ic_launcher_foreground.png"
 done
+# Tela de abertura: fundo escuro do Zenit com o ícone (sem o quadrado de fundo) no meio
+convert icon-512.png -crop 352x352+80+80 +repage \( -size 352x352 xc:none -fill white -draw "roundrectangle 4,4 347,347 80,80" \) -alpha set -compose DstIn -composite -depth 8 zenit-marca.png
+for f in $(find "$RES" -name splash.png); do   # Android 11 ou mais antigo
+  wh=$(identify -format "%w %h" "$f"); w=${wh% *}; h=${wh#* }; m=$(( (w<h?w:h) * 27 / 100 ))
+  convert -size "${w}x${h}" xc:"#0B1030" \( zenit-marca.png -resize "${m}x${m}" \) -gravity center -composite -depth 8 -strip "$f"
+done
+mkdir -p "$RES/drawable-nodpi"   # Android 12 ou mais novo: abertura do próprio sistema
+convert -size 960x960 xc:none \( zenit-marca.png -resize 440x440 \) -gravity center -composite -depth 8 -strip "$RES/drawable-nodpi/zenit_abertura.png"
+STY="$RES/values/styles.xml"
+grep -q 'windowSplashScreenBackground' "$STY" || sed -i 's#<item name="android:background">@drawable/splash</item>#<item name="android:background">@drawable/splash</item>\n        <item name="windowSplashScreenBackground">\#0B1030</item>\n        <item name="windowSplashScreenAnimatedIcon">@drawable/zenit_abertura</item>\n        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>#' "$STY"
+grep -q 'windowSplashScreenAnimatedIcon' "$STY" || { echo "::error::Não consegui ajustar a tela de abertura."; exit 1; }
 # Ícone das notificações (estrela branca), lembretes e microfone (assistente por voz)
 mkdir -p "$RES/drawable"
 convert -size 96x96 xc:none -fill white -draw "polygon 48,6 59,36 92,37 66,57 75,89 48,70 21,89 30,57 4,37 37,36" "$RES/drawable/ic_stat_zenit.png"

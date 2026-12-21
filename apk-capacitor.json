@@ -3,13 +3,24 @@
   "appName": "Zenit",
   "webDir": "www",
   "server": {
-    "url": "__URL_DO_SITE__",
-    "errorPath": "offline.html"
+    "androidScheme": "https",
+    "hostname": "__HOST__",
+    "appStartPath": "__PATH__/"
   },
   "android": {
     "allowMixedContent": false
   },
   "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 2500,
+      "launchAutoHide": true,
+      "launchFadeOutDuration": 220,
+      "backgroundColor": "#0B1030",
+      "androidScaleType": "CENTER_CROP",
+      "showSpinner": false,
+      "splashFullScreen": false,
+      "splashImmersive": false
+    },
     "LocalNotifications": {
       "smallIcon": "ic_stat_zenit",
       "iconColor": "#5B4CF0"
