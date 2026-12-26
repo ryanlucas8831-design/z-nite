@@ -29,6 +29,8 @@ grep -q "\"appStartPath\": \"/" apk/capacitor.config.json || { echo "::error::O 
 WEB=(manifest.webmanifest icon-192.png icon-512.png privacidade.html privacy.html privacidad.html i18n-en.json i18n-es.json)
 for f in "${WEB[@]}"; do cp "$f" "apk/www/${SUB}/$f"; done
 cp index.html apk/www/index.html
+# Desenhos dos mascotes das boas-vindas
+cp -r mascotes "apk/www/${SUB}/mascotes"
 # Marca a cópia do APK como "app inteiro no celular"
 sed -i 's/const Z51_BUNDLED = false;/const Z51_BUNDLED = true;/' apk/www/index.html
 grep -q 'const Z51_BUNDLED = true;' apk/www/index.html || { echo "::error::Não consegui marcar a versão do APK."; exit 1; }
@@ -37,6 +39,30 @@ cp icon-512.png apk/icon-512.png
 cd apk
 npm install --no-audit --no-fund
 npx cap add android
+# Tablet: deixa o app ampliar a tela (meta viewport com largura fixa). No celular nada muda.
+MA=$(find android/app/src/main/java -name MainActivity.java | head -1)
+[ -n "$MA" ] || { echo "::error::Não achei a MainActivity."; exit 1; }
+PKG=$(grep -m1 '^package ' "$MA")
+cat > "$MA" <<JAVA
+$PKG
+
+import android.os.Bundle;
+import android.webkit.WebSettings;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+  @Override
+  public void onCreate(Bundle savedInstanceState) {
+    super.onCreate(savedInstanceState);
+    try {
+      WebSettings s = getBridge().getWebView().getSettings();
+      s.setUseWideViewPort(true);
+      s.setLoadWithOverviewMode(false);
+    } catch (Exception e) { }
+  }
+}
+JAVA
+grep -q 'setUseWideViewPort(true)' "$MA" || { echo "::error::Não consegui ajustar a MainActivity."; exit 1; }
 sudo apt-get install -y -qq imagemagick > /dev/null
 RES=android/app/src/main/res
 rm -rf "$RES/mipmap-anydpi-v26"
