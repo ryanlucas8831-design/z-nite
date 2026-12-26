@@ -26,7 +26,7 @@ cp apk-capacitor.json apk/capacitor.config.json
 sed -i "s#__HOST__#${HOST}#; s#\"__PATH__/\"#\"/${SUB:+$SUB/}\"#" apk/capacitor.config.json
 grep -q "\"appStartPath\": \"/" apk/capacitor.config.json || { echo "::error::O caminho do app ficou errado na configuração."; exit 1; }
 # O app: index.html na raiz (o Capacitor abre ele em /${SUB}/) e o resto ao lado
-WEB=(manifest.webmanifest icon-192.png icon-512.png privacidade.html privacy.html privacidad.html i18n-en.json i18n-es.json)
+WEB=(manifest.webmanifest icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png favicon-32.png favicon-48.png badge-96.png privacidade.html privacy.html privacidad.html i18n-en.json i18n-es.json)
 for f in "${WEB[@]}"; do cp "$f" "apk/www/${SUB}/$f"; done
 cp index.html apk/www/index.html
 # Desenhos dos mascotes das boas-vindas
@@ -65,15 +65,32 @@ JAVA
 grep -q 'setUseWideViewPort(true)' "$MA" || { echo "::error::Não consegui ajustar a MainActivity."; exit 1; }
 sudo apt-get install -y -qq imagemagick > /dev/null
 RES=android/app/src/main/res
-rm -rf "$RES/mipmap-anydpi-v26"
-for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
-  n="${d%%:*}"; s="${d##*:}"
-  convert icon-512.png -resize "${s}x${s}" "$RES/mipmap-$n/ic_launcher.png"
-  cp "$RES/mipmap-$n/ic_launcher.png" "$RES/mipmap-$n/ic_launcher_round.png"
-  rm -f "$RES/mipmap-$n/ic_launcher_foreground.png"
+# Ícone do app: adaptável (Android 8+), com versão temática (Android 13+) e versões antigas
+IC=../apk-icone
+for f in fundo frente mono legado redondo marca; do [ -f "$IC/$f.png" ] || { echo "::error::Falta o arquivo apk-icone/$f.png."; exit 1; }; done
+rm -rf "$RES/mipmap-anydpi-v26"; mkdir -p "$RES/mipmap-anydpi-v26"
+for d in mdpi:48:108 hdpi:72:162 xhdpi:96:216 xxhdpi:144:324 xxxhdpi:192:432; do
+  IFS=: read n s a <<< "$d"
+  mkdir -p "$RES/mipmap-$n"
+  convert "$IC/legado.png" -resize "${s}x${s}" "$RES/mipmap-$n/ic_launcher.png"
+  convert "$IC/redondo.png" -resize "${s}x${s}" "$RES/mipmap-$n/ic_launcher_round.png"
+  convert "$IC/fundo.png" -resize "${a}x${a}" "$RES/mipmap-$n/ic_launcher_background.png"
+  convert "$IC/frente.png" -resize "${a}x${a}" "$RES/mipmap-$n/ic_launcher_foreground.png"
+  convert "$IC/mono.png" -resize "${a}x${a}" "$RES/mipmap-$n/ic_launcher_monochrome.png"
 done
-# Tela de abertura: fundo escuro do Zenit com o ícone (sem o quadrado de fundo) no meio
-convert icon-512.png -crop 352x352+80+80 +repage \( -size 352x352 xc:none -fill white -draw "roundrectangle 4,4 347,347 80,80" \) -alpha set -compose DstIn -composite -depth 8 zenit-marca.png
+for nm in ic_launcher ic_launcher_round; do
+cat > "$RES/mipmap-anydpi-v26/$nm.xml" <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@mipmap/ic_launcher_background"/>
+    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+    <monochrome android:drawable="@mipmap/ic_launcher_monochrome"/>
+</adaptive-icon>
+XML
+done
+grep -q 'ic_launcher_background' "$RES/mipmap-anydpi-v26/ic_launcher.xml" || { echo "::error::Não consegui montar o ícone do app."; exit 1; }
+# Tela de abertura: fundo escuro do Zenit com o ícone de cantos arredondados no meio
+cp "$IC/marca.png" zenit-marca.png
 for f in $(find "$RES" -name splash.png); do   # Android 11 ou mais antigo
   wh=$(identify -format "%w %h" "$f"); w=${wh% *}; h=${wh#* }; m=$(( (w<h?w:h) * 27 / 100 ))
   convert -size "${w}x${h}" xc:"#0B1030" \( zenit-marca.png -resize "${m}x${m}" \) -gravity center -composite -depth 8 -strip "$f"
